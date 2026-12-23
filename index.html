@@ -1,0 +1,787 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Bank App V5</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;}
+body{min-height:100vh;display:flex;justify-content:center;background:linear-gradient(135deg,#2a0e55,#3c1a7a,#0f6e56,#1d9e75);background-size:300% 300%;animation:bgshift 14s ease infinite;}
+@keyframes bgshift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes popIn{0%{transform:scale(0.3);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+@keyframes ringGlow{0%,100%{box-shadow:0 0 20px 6px rgba(80,230,160,0.45)}50%{box-shadow:0 0 36px 14px rgba(80,230,160,0.7)}}
+@keyframes sparkleFly{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--tx),var(--ty)) scale(0);opacity:0}}
+@keyframes slideUp{0%{transform:translateY(16px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes checkDraw{0%{stroke-dashoffset:40}100%{stroke-dashoffset:0}}
+.app{width:100%;max-width:420px;padding:20px;}
+.glass{background:rgba(255,255,255,0.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.2);border-radius:20px;color:#fff;}
+.card{background:linear-gradient(135deg,#6a3bd6,#3c1a7a 55%,#0f6e56);border-radius:22px;padding:22px;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,0.35);position:relative;overflow:hidden;}
+.card::after{content:'';position:absolute;top:-40px;right:-40px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,0.25),transparent 70%);pointer-events:none;}
+.row{display:flex;justify-content:space-between;align-items:center;}
+.pill{background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);border-radius:20px;cursor:pointer;color:#fff;font-size:13px;padding:6px 14px;position:relative;z-index:2;}
+#balance{font-size:30px;font-weight:bold;margin-top:6px;}
+.small{font-size:12px;opacity:0.8;margin-top:6px;}
+label{font-size:12px;color:rgba(255,255,255,0.8);display:block;margin:12px 0 4px;}
+input,select{width:100%;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.1);color:#fff;font-size:16px;}
+select option{color:#111;background:#fff;}
+input::placeholder{color:rgba(255,255,255,0.55);}
+input:focus,select:focus{outline:none;border-color:#5de1cb;box-shadow:0 0 0 3px rgba(93,225,203,0.25);}
+.err{color:#ffb4b4;font-size:12px;min-height:16px;margin-top:3px;}
+.btn{width:100%;padding:15px;border-radius:16px;border:none;font-size:16px;font-weight:bold;color:#0c2b20;background:linear-gradient(135deg,#5de1cb,#9fe1cb);cursor:pointer;margin-top:16px;box-shadow:0 8px 20px rgba(93,225,203,0.35);display:block;text-align:center;text-decoration:none;}
+.btn:active{transform:scale(0.97);}
+.btn2{background:rgba(255,255,255,0.15);color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,0.3);}
+.tx{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.12);cursor:pointer;}
+.avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#7f77dd,#1d9e75);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;color:#fff;flex-shrink:0;}
+.page{display:none;}
+#success{text-align:center;padding:18px 10px;animation:slideUp .4s ease;display:none;}
+.ring{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#1d9e75,#0f6e56);margin:10px auto 18px;display:flex;align-items:center;justify-content:center;animation:popIn .5s cubic-bezier(.3,1.5,.5,1),ringGlow 2s ease-in-out infinite .5s;position:relative;}
+.sparkwrap{position:absolute;inset:0;pointer-events:none;}
+.spark{position:absolute;top:50%;left:50%;width:6px;height:6px;border-radius:50%;animation:sparkleFly 1s ease-out forwards;}
+.amount{font-size:44px;font-weight:bold;background:linear-gradient(135deg,#9fe1cb,#c5b8ff);-webkit-background-clip:text;background-clip:text;color:transparent;margin:6px 0;}
+.empty{text-align:center;opacity:.7;padding:30px 0;font-size:14px;}
+.tabs{display:flex;gap:8px;margin-bottom:14px;}
+.tab{flex:1;padding:11px;border-radius:14px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.1);color:#fff;font-size:14px;cursor:pointer;}
+.tab.on{background:linear-gradient(135deg,#5de1cb,#9fe1cb);color:#0c2b20;font-weight:bold;border-color:transparent;}
+#qrBox{background:#fff;padding:14px;border-radius:16px;display:inline-block;margin:14px 0;}
+#reader{width:100%;border-radius:14px;overflow:hidden;background:rgba(0,0,0,0.25);min-height:60px;}
+.note{font-size:12px;opacity:.8;line-height:1.6;margin-top:10px;}
+.logo{text-align:center;color:#fff;margin:30px 0 20px;}
+.logo .big{font-size:30px;font-weight:bold;}
+.logo .sub{font-size:13px;opacity:.8;margin-top:6px;}
+.link{color:#9fe1cb;cursor:pointer;text-decoration:underline;font-size:13px;}
+.bankhint{font-size:12px;color:#9fe1cb;margin-top:4px;min-height:16px;}
+/* receipt */
+#receiptPage{padding-bottom:30px;}
+#receiptCard{background:#fff;color:#14231d;border-radius:18px;padding:22px 20px;box-shadow:0 12px 30px rgba(0,0,0,0.3);}
+#receiptCard .rh{text-align:center;border-bottom:2px dashed #cfd8d3;padding-bottom:14px;margin-bottom:14px;}
+#receiptCard .rtick{width:54px;height:54px;border-radius:50%;background:#1d9e75;color:#fff;font-size:30px;line-height:54px;margin:0 auto 8px;}
+#receiptCard .rt{font-size:18px;font-weight:bold;}
+#receiptCard .ra{font-size:34px;font-weight:bold;color:#0f6e56;margin:6px 0;}
+#receiptCard .rrow{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:13px;border-bottom:1px solid #eef2f0;}
+#receiptCard .rrow span:first-child{color:#6b7c74;}
+#receiptCard .rrow span:last-child{font-weight:bold;text-align:right;word-break:break-word;}
+#receiptCard .rf{text-align:center;font-size:11px;color:#8a9a92;margin-top:14px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ LOGIN / SIGNUP ============ -->
+  <div id="authPage" class="page">
+    <div class="logo">
+      <div class="big">My Bank App</div>
+      <div class="sub">Secure prototype</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab on" id="tabLogin">Login</button>
+      <button class="tab" id="tabSignup">Sign up</button>
+    </div>
+
+    <div id="paneLogin" class="glass" style="padding:18px;">
+      <label for="lUser">Username</label>
+      <input id="lUser" placeholder="Username" autocomplete="username">
+      <label for="lPass">Password</label>
+      <input id="lPass" type="password" placeholder="Password" autocomplete="current-password">
+      <div class="err" id="lErr"></div>
+      <button class="btn" id="loginBtn">Login</button>
+      <button class="btn btn2" id="bioLoginBtn" style="display:none;">Login with Face / Fingerprint</button>
+    </div>
+
+    <div id="paneSignup" class="glass" style="padding:18px;display:none;">
+      <label for="sName">Full name</label>
+      <input id="sName" placeholder="e.g. Hamza Baloch">
+      <label for="sEmail">Email</label>
+      <input id="sEmail" type="email" placeholder="you@gmail.com">
+      <label for="sUser">Username</label>
+      <input id="sUser" placeholder="Choose a username" autocomplete="username">
+      <label for="sPass">Password</label>
+      <input id="sPass" type="password" placeholder="At least 6 characters" autocomplete="new-password">
+      <label for="sPass2">Confirm password</label>
+      <input id="sPass2" type="password" placeholder="Repeat password" autocomplete="new-password">
+      <div class="err" id="sErr"></div>
+      <button class="btn" id="signupBtn">Create account</button>
+    </div>
+
+    <div class="note" style="text-align:center;color:#fff;">Yeh prototype hai. Account sirf is phone ke browser mein save hota hai.</div>
+  </div>
+
+  <!-- ============ MAIN DASHBOARD ============ -->
+  <div id="mainPage" class="page">
+
+    <div class="card">
+      <div class="row">
+        <span style="font-size:13px;opacity:.85;">Hi, <b id="hiName">User</b></span>
+        <button class="pill" id="logoutBtn">Logout</button>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <span style="font-size:13px;opacity:.85;">Available balance</span>
+        <button class="pill" id="eye">Hide</button>
+      </div>
+      <div id="balance">Rs 50,000,000</div>
+      <div class="small">**** 4821 - Premium account</div>
+      <div class="row" style="margin-top:12px;gap:8px;">
+        <button class="pill" id="openQR">QR</button>
+        <button class="pill" id="openFace">Face lock</button>
+        <button class="pill" id="openHistory">History</button>
+      </div>
+    </div>
+
+    <div id="formWrap" class="glass" style="margin-top:16px;padding:18px;">
+      <label for="bank">Bank / wallet</label>
+      <select id="bank"></select>
+      <div class="err" id="errBank"></div>
+
+      <label for="name">Recipient name</label>
+      <input id="name" placeholder="e.g. Ayesha Khan">
+      <div class="err" id="errName"></div>
+
+      <label for="acc" id="accLabel">Account / mobile number</label>
+      <input id="acc" placeholder="Pehle bank chuno" inputmode="text">
+      <div class="bankhint" id="bankHint"></div>
+      <div class="err" id="errAcc"></div>
+
+      <label for="amt">Amount (PKR)</label>
+      <input id="amt" placeholder="e.g. 1500" inputmode="numeric">
+      <div class="err" id="errAmt"></div>
+
+      <button class="btn" id="send">Send money</button>
+    </div>
+
+    <div id="success" class="glass" style="margin-top:16px;">
+      <div class="ring">
+        <svg width="56" height="56" viewBox="0 0 56 56"><path d="M15 29l9 9 17-19" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="40" style="animation:checkDraw .5s ease .3s both"/></svg>
+        <div class="sparkwrap" id="sparks"></div>
+      </div>
+      <div style="font-size:26px;font-weight:bold;">Successful!</div>
+      <div class="amount" id="sentAmount">Rs 0</div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0;">
+        <div class="avatar" id="sentAvatar">--</div>
+        <span style="font-size:15px;">sent to <strong id="sentName"></strong></span>
+      </div>
+      <div style="font-size:12px;opacity:.8;line-height:1.8;margin-top:8px;">
+        <div>Bank: <span id="sentBank"></span></div>
+        <div>Account: <span id="sentAcc"></span></div>
+        <div>Transaction ID: <span id="sentTx"></span></div>
+        <div id="sentTime"></div>
+      </div>
+      <button class="btn" id="viewReceipt">View receipt</button>
+      <a class="btn btn2" id="smsBtn" href="#">Send SMS to receiver</a>
+      <button class="btn btn2" id="done">Done</button>
+    </div>
+
+    <div class="glass" style="margin-top:16px;padding:16px;">
+      <div class="row">
+        <div style="font-size:15px;font-weight:bold;">Recent transactions</div>
+        <button class="pill" id="seeAll">See all</button>
+      </div>
+      <div id="txList"></div>
+    </div>
+
+  </div>
+
+  <!-- ============ HISTORY ============ -->
+  <div id="historyPage" class="page">
+    <div class="row" style="margin-bottom:14px;">
+      <button class="pill" id="backBtn">Back</button>
+      <div style="color:#fff;font-size:18px;font-weight:bold;">Transaction history</div>
+      <button class="pill" id="clearBtn">Clear</button>
+    </div>
+    <div class="glass" style="padding:16px;margin-bottom:14px;">
+      <div class="row">
+        <div>
+          <div style="font-size:12px;opacity:.75;">Total sent</div>
+          <div id="totalSent" style="font-size:22px;font-weight:bold;margin-top:4px;">Rs 0</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:12px;opacity:.75;">Transfers</div>
+          <div id="totalCount" style="font-size:22px;font-weight:bold;margin-top:4px;">0</div>
+        </div>
+      </div>
+    </div>
+    <div class="glass" style="padding:16px;">
+      <div class="note" style="margin:0 0 6px;">Kisi bhi payment par tap karo, uski receipt khul jayegi.</div>
+      <div id="fullList"></div>
+    </div>
+  </div>
+
+  <!-- ============ RECEIPT ============ -->
+  <div id="receiptPage" class="page">
+    <div class="row" style="margin-bottom:14px;">
+      <button class="pill" id="rBack">Back</button>
+      <div style="color:#fff;font-size:18px;font-weight:bold;">Receipt</div>
+      <span style="width:60px;"></span>
+    </div>
+    <div id="receiptCard">
+      <div class="rh">
+        <div class="rtick">&#10003;</div>
+        <div class="rt">Payment Successful</div>
+        <div class="ra" id="rAmount">Rs 0</div>
+      </div>
+      <div class="rrow"><span>To</span><span id="rName"></span></div>
+      <div class="rrow"><span>Bank</span><span id="rBank"></span></div>
+      <div class="rrow"><span>Account</span><span id="rAcc"></span></div>
+      <div class="rrow"><span>From</span><span id="rFrom"></span></div>
+      <div class="rrow"><span>Transaction ID</span><span id="rId"></span></div>
+      <div class="rrow"><span>Date and time</span><span id="rTime"></span></div>
+      <div class="rrow"><span>Status</span><span style="color:#1d9e75;">Successful</span></div>
+      <div class="rf">Thank you for using My Bank App</div>
+    </div>
+    <button class="btn" id="dlImg">Download as image</button>
+    <button class="btn btn2" id="dlPdf">Download as PDF</button>
+    <button class="btn btn2" id="shareRcpt">Share receipt</button>
+    <div class="err" id="rErr" style="margin-top:8px;text-align:center;"></div>
+  </div>
+
+  <!-- ============ QR ============ -->
+  <div id="qrPage" class="page">
+    <div class="row" style="margin-bottom:14px;">
+      <button class="pill" id="qrBack">Back</button>
+      <div style="color:#fff;font-size:18px;font-weight:bold;">QR code</div>
+      <span style="width:60px;"></span>
+    </div>
+    <div class="tabs">
+      <button class="tab on" id="tabMy">My QR</button>
+      <button class="tab" id="tabScan">Scan QR</button>
+    </div>
+
+    <div id="paneMy" class="glass" style="padding:18px;text-align:center;">
+      <label for="myName" style="text-align:left;">Account name</label>
+      <input id="myName" placeholder="Your name">
+      <label for="myBank" style="text-align:left;">Bank / wallet</label>
+      <select id="myBank"></select>
+      <label for="myNum" style="text-align:left;">Account / mobile number</label>
+      <input id="myNum" placeholder="e.g. 0300-1234567">
+      <button class="btn" id="makeQR">Generate my QR</button>
+      <div id="qrBox" style="display:none;"><div id="qrcode"></div></div>
+      <div id="qrCaption" style="font-size:14px;font-weight:bold;"></div>
+      <div class="note">Koi bhi is QR ko scan karke aapka naam, bank aur number apne aap bhar sakta hai.</div>
+    </div>
+
+    <div id="paneScan" class="glass" style="padding:18px;display:none;">
+      <div id="reader"></div>
+      <button class="btn" id="startScan">Start camera</button>
+      <div class="err" id="scanErr" style="margin-top:8px;"></div>
+      <div class="note">Camera ki ijazat mangegi. Doosre phone par My QR kholo aur usay scan karo.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+var START_BALANCE = 50000000;
+var hidden = false;
+var balance = START_BALANCE;
+var txs = [];
+var me = {name:"", num:"", bank:""};
+var scanner = null;
+var currentTx = null;
+
+var BANKS = [
+  {n:"Easypaisa", h:"Mobile number, jaise 0345-1234567", t:"mobile"},
+  {n:"JazzCash", h:"Mobile number, jaise 0300-1234567", t:"mobile"},
+  {n:"SadaPay", h:"Mobile number", t:"mobile"},
+  {n:"NayaPay", h:"Mobile number", t:"mobile"},
+  {n:"UPaisa", h:"Mobile number", t:"mobile"},
+  {n:"Meezan Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"HBL (Habib Bank Limited)", h:"Account number ya IBAN", t:"bank"},
+  {n:"UBL (United Bank Limited)", h:"Account number ya IBAN", t:"bank"},
+  {n:"MCB Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"Allied Bank (ABL)", h:"Account number ya IBAN", t:"bank"},
+  {n:"National Bank of Pakistan (NBP)", h:"Account number ya IBAN", t:"bank"},
+  {n:"Bank Alfalah", h:"Account number ya IBAN", t:"bank"},
+  {n:"Askari Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"Bank Al Habib", h:"Account number ya IBAN", t:"bank"},
+  {n:"Faysal Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"Standard Chartered Pakistan", h:"Account number ya IBAN", t:"bank"},
+  {n:"Soneri Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"Bank of Punjab (BOP)", h:"Account number ya IBAN", t:"bank"},
+  {n:"Habib Metropolitan Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"Samba Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"Silkbank", h:"Account number ya IBAN", t:"bank"},
+  {n:"JS Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"Summit Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"Sindh Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"Bank of Khyber (BOK)", h:"Account number ya IBAN", t:"bank"},
+  {n:"Dubai Islamic Bank Pakistan", h:"Account number ya IBAN", t:"bank"},
+  {n:"Al Baraka Bank Pakistan", h:"Account number ya IBAN", t:"bank"},
+  {n:"BankIslami Pakistan", h:"Account number ya IBAN", t:"bank"},
+  {n:"MCB Islamic Bank", h:"Account number ya IBAN", t:"bank"},
+  {n:"Telenor Microfinance Bank", h:"Account number ya mobile number", t:"bank"},
+  {n:"Khushhali Microfinance Bank", h:"Account number", t:"bank"},
+  {n:"FINCA Microfinance Bank", h:"Account number", t:"bank"},
+  {n:"Mobilink Microfinance Bank", h:"Account number", t:"bank"},
+  {n:"Zarai Taraqiati Bank (ZTBL)", h:"Account number", t:"bank"},
+  {n:"First Women Bank", h:"Account number", t:"bank"},
+  {n:"Citibank Pakistan", h:"Account number", t:"bank"}
+];
+
+var USERS_KEY = "mybank_v5_users";
+var SESSION_KEY = "mybank_v5_session";
+function getUsers(){
+  try { return JSON.parse(localStorage.getItem(USERS_KEY)) || {}; } catch(e){ return {}; }
+}
+function setUsers(u){ try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch(e){} }
+function getSession(){ try { return localStorage.getItem(SESSION_KEY) || ""; } catch(e){ return ""; } }
+function setSession(v){ try { if(v){ localStorage.setItem(SESSION_KEY, v); } else { localStorage.removeItem(SESSION_KEY); } } catch(e){} }
+function dataKey(){ return "mybank_v5_data_" + getSession(); }
+function save(){
+  try { localStorage.setItem(dataKey(), JSON.stringify({balance:balance, txs:txs, me:me})); } catch(e){}
+}
+function load(){
+  balance = START_BALANCE; txs = []; me = {name:"", num:"", bank:""};
+  try {
+    var raw = localStorage.getItem(dataKey());
+    if(raw){
+      var d = JSON.parse(raw);
+      balance = (typeof d.balance === "number") ? d.balance : START_BALANCE;
+      txs = Array.isArray(d.txs) ? d.txs : [];
+      if(d.me) me = d.me;
+    }
+  } catch(e){}
+}
+
+function fallbackHash(s){
+  var h = 5381;
+  for(var i=0;i<s.length;i++){ h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; }
+  return "f" + h.toString(16);
+}
+function hashPass(p, salt){
+  var text = salt + "::" + p;
+  if(window.crypto && crypto.subtle && window.TextEncoder){
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function(buf){
+      return Array.from(new Uint8Array(buf)).map(function(b){ return ("0"+b.toString(16)).slice(-2); }).join("");
+    });
+  }
+  return Promise.resolve(fallbackHash(text));
+}
+
+function $(id){ return document.getElementById(id); }
+function fmt(n){ return "Rs " + Math.round(n).toLocaleString("en-US"); }
+function initials(n){
+  var p = String(n).trim().split(/\s+/);
+  return ((p[0]||"")[0]||"").toUpperCase() + ((p[1]||"")[0]||"").toUpperCase();
+}
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function maskAcc(a){
+  var d = String(a).replace(/[^A-Za-z0-9]/g,'');
+  return d.length < 4 ? a : "****" + d.slice(-4);
+}
+function setErr(id,m){ $(id).textContent = m || ""; }
+function showPage(id){
+  ['authPage','mainPage','historyPage','receiptPage','qrPage'].forEach(function(p){
+    $(p).style.display = (p === id) ? 'block' : 'none';
+  });
+  window.scrollTo(0,0);
+}
+function fillBankSelect(sel, withPlaceholder){
+  var html = withPlaceholder ? '<option value="">Bank / wallet chuno</option>' : '';
+  BANKS.forEach(function(b){ html += '<option value="'+esc(b.n)+'">'+esc(b.n)+'</option>'; });
+  sel.innerHTML = html;
+}
+function bankInfo(name){
+  for(var i=0;i<BANKS.length;i++){ if(BANKS[i].n === name) return BANKS[i]; }
+  return null;
+}
+
+function selectAuthTab(which){
+  var login = which === 'login';
+  $('tabLogin').className = 'tab' + (login ? ' on' : '');
+  $('tabSignup').className = 'tab' + (login ? '' : ' on');
+  $('paneLogin').style.display = login ? 'block' : 'none';
+  $('paneSignup').style.display = login ? 'none' : 'block';
+}
+$('tabLogin').onclick = function(){ selectAuthTab('login'); };
+$('tabSignup').onclick = function(){ selectAuthTab('signup'); };
+
+$('signupBtn').onclick = function(){
+  var name = $('sName').value.trim();
+  var email = $('sEmail').value.trim();
+  var user = $('sUser').value.trim().toLowerCase();
+  var p1 = $('sPass').value;
+  var p2 = $('sPass2').value;
+  setErr('sErr');
+  if(!name){ setErr('sErr','Apna naam likho'); return; }
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ setErr('sErr','Sahi email daalo'); return; }
+  if(user.length < 3){ setErr('sErr','Username kam az kam 3 harf ka ho'); return; }
+  if(p1.length < 6){ setErr('sErr','Password kam az kam 6 characters ka ho'); return; }
+  if(p1 !== p2){ setErr('sErr','Dono password alag hain'); return; }
+  var users = getUsers();
+  if(users[user]){ setErr('sErr','Yeh username pehle se maujood hai'); return; }
+  var salt = Math.random().toString(36).slice(2);
+  hashPass(p1, salt).then(function(h){
+    users[user] = {name:name, email:email, salt:salt, hash:h};
+    setUsers(users);
+    setSession(user);
+    enterApp();
+  });
+};
+
+$('loginBtn').onclick = function(){
+  var user = $('lUser').value.trim().toLowerCase();
+  var pass = $('lPass').value;
+  setErr('lErr');
+  var users = getUsers();
+  var u = users[user];
+  if(!u){ setErr('lErr','Username ya password galat hai'); return; }
+  hashPass(pass, u.salt).then(function(h){
+    if(h === u.hash){
+      setSession(user);
+      $('lPass').value = '';
+      enterApp();
+    } else {
+      setErr('lErr','Username ya password galat hai');
+    }
+  });
+};
+['lUser','lPass'].forEach(function(id){
+  $(id).addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); $('loginBtn').click(); } });
+});
+
+var BIO_KEY = "mybank_v5_bio";
+function b64(buf){ return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+function unb64(s){ var b = atob(s); var a = new Uint8Array(b.length); for(var i=0;i<b.length;i++){ a[i] = b.charCodeAt(i); } return a.buffer; }
+function getBio(){ try { return JSON.parse(localStorage.getItem(BIO_KEY)) || null; } catch(e){ return null; } }
+function bioSupported(){ return !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext); }
+function refreshBioButton(){
+  $('bioLoginBtn').style.display = (bioSupported() && getBio()) ? 'block' : 'none';
+}
+$('openFace').onclick = function(){
+  if(!bioSupported()){ alert('Is phone ya browser mein Face / Fingerprint lock available nahi hai.'); return; }
+  var user = getSession();
+  var users = getUsers();
+  if(!users[user]){ return; }
+  var challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
+  var uid = new TextEncoder().encode(user);
+  navigator.credentials.create({publicKey:{
+    challenge:challenge,
+    rp:{name:"My Bank App"},
+    user:{id:uid, name:user, displayName:users[user].name},
+    pubKeyCredParams:[{type:"public-key", alg:-7},{type:"public-key", alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:"platform", userVerification:"required"},
+    timeout:60000
+  }}).then(function(cred){
+    try { localStorage.setItem(BIO_KEY, JSON.stringify({user:user, id:b64(cred.rawId)})); } catch(e){}
+    alert('Face / Fingerprint lock lag gaya. Ab login page par us se login kar sakte ho.');
+  }).catch(function(){
+    alert('Face / Fingerprint lock set nahi hua. Phone mein screen lock ya fingerprint on hona chahiye.');
+  });
+};
+$('bioLoginBtn').onclick = function(){
+  var bio = getBio();
+  if(!bio){ return; }
+  var challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
+  navigator.credentials.get({publicKey:{
+    challenge:challenge,
+    allowCredentials:[{type:"public-key", id:unb64(bio.id)}],
+    userVerification:"required",
+    timeout:60000
+  }}).then(function(){
+    var users = getUsers();
+    if(users[bio.user]){ setSession(bio.user); enterApp(); }
+    else { setErr('lErr','Account nahi mila'); }
+  }).catch(function(){
+    setErr('lErr','Face / Fingerprint se login nahi hua');
+  });
+};
+
+function enterApp(){
+  var users = getUsers();
+  var u = users[getSession()];
+  if(!u){ setSession(""); showPage('authPage'); return; }
+  load();
+  $('hiName').textContent = u.name;
+  renderBalance();
+  renderTx();
+  $('formWrap').style.display = 'block';
+  $('success').style.display = 'none';
+  showPage('mainPage');
+}
+$('logoutBtn').onclick = function(){
+  setSession("");
+  stopScan();
+  refreshBioButton();
+  selectAuthTab('login');
+  showPage('authPage');
+};
+
+function renderBalance(){
+  $('balance').textContent = hidden ? "Rs ******" : fmt(balance);
+}
+function rowHtml(t, i, detailed){
+  var extra = detailed
+    ? '<div style="font-size:11px;opacity:.7;margin-top:2px;">'+esc(t.bank||"")+' - '+esc(maskAcc(t.acc))+'</div><div style="font-size:11px;opacity:.7;">'+esc(t.id)+'</div>'
+    : '';
+  return '<div class="tx" data-i="'+i+'"><div class="avatar">'+esc(initials(t.name))+'</div>'+
+    '<div style="flex:1;"><div style="font-size:14px;font-weight:bold;">'+esc(t.name)+'</div>'+
+    '<div style="font-size:11px;opacity:.7;">'+esc(t.time)+'</div>'+extra+'</div>'+
+    '<div style="font-weight:bold;color:#ff9b9b;font-size:15px;">-'+fmt(t.amt)+'</div></div>';
+}
+function bindRows(container){
+  var rows = container.querySelectorAll('.tx');
+  for(var k=0;k<rows.length;k++){
+    rows[k].onclick = function(){ openReceipt(txs[parseInt(this.getAttribute('data-i'),10)]); };
+  }
+}
+function renderTx(){
+  var list = $('txList');
+  if(txs.length === 0){ list.innerHTML = '<div class="empty">No transactions yet</div>'; return; }
+  list.innerHTML = txs.slice(0,3).map(function(t,i){ return rowHtml(t,i,false); }).join('');
+  bindRows(list);
+}
+function renderHistory(){
+  var total = txs.reduce(function(s,t){ return s + t.amt; }, 0);
+  $('totalSent').textContent = fmt(total);
+  $('totalCount').textContent = txs.length;
+  var list = $('fullList');
+  if(txs.length === 0){ list.innerHTML = '<div class="empty">No transactions yet. Send money to see it here.</div>'; return; }
+  list.innerHTML = txs.map(function(t,i){ return rowHtml(t,i,true); }).join('');
+  bindRows(list);
+}
+$('eye').onclick = function(){
+  hidden = !hidden;
+  this.textContent = hidden ? 'Show' : 'Hide';
+  renderBalance();
+};
+function showHistory(){ renderHistory(); showPage('historyPage'); }
+$('openHistory').onclick = showHistory;
+$('seeAll').onclick = showHistory;
+$('backBtn').onclick = function(){ showPage('mainPage'); };
+$('clearBtn').onclick = function(){
+  if(confirm("Clear all history and reset balance?")){
+    txs = []; balance = START_BALANCE; save();
+    renderBalance(); renderTx(); renderHistory();
+  }
+};
+
+fillBankSelect($('bank'), true);
+fillBankSelect($('myBank'), false);
+$('bank').onchange = function(){
+  var b = bankInfo(this.value);
+  if(b){
+    $('acc').placeholder = b.h;
+    $('acc').inputMode = (b.t === 'mobile') ? 'tel' : 'text';
+    $('bankHint').textContent = b.h;
+  } else {
+    $('acc').placeholder = 'Pehle bank chuno';
+    $('bankHint').textContent = '';
+  }
+};
+
+function spawnSparkles(){
+  var w = $('sparks'); w.innerHTML = "";
+  var colors = ["#5de1cb","#7f77dd","#f0997b","#ed93b1","#fac775"];
+  for(var i=0;i<18;i++){
+    var s = document.createElement('div');
+    s.className = 'spark';
+    var a = Math.random()*Math.PI*2;
+    var dist = 60 + Math.random()*50;
+    s.style.setProperty('--tx', Math.cos(a)*dist + 'px');
+    s.style.setProperty('--ty', Math.sin(a)*dist + 'px');
+    s.style.background = colors[i % colors.length];
+    w.appendChild(s);
+  }
+}
+function doSend(){
+  var bank = $('bank').value;
+  var name = $('name').value.trim();
+  var acc = $('acc').value.trim();
+  var amtRaw = $('amt').value.trim();
+  var amt = parseFloat(amtRaw);
+  setErr('errBank'); setErr('errName'); setErr('errAcc'); setErr('errAmt');
+  var ok = true;
+  if(!bank){ setErr('errBank','Pehle bank ya wallet chuno'); ok = false; }
+  if(!name){ setErr('errName','Please enter a recipient name'); ok = false; }
+  if(acc.replace(/[^A-Za-z0-9]/g,'').length < 7){ setErr('errAcc','Sahi account ya mobile number daalo'); ok = false; }
+  if(!amtRaw || isNaN(amt) || amt <= 0){ setErr('errAmt','Enter a valid amount'); ok = false; }
+  else if(amt > balance){ setErr('errAmt','Insufficient balance'); ok = false; }
+  if(!ok) return;
+
+  var users = getUsers();
+  var sender = (users[getSession()] || {}).name || "User";
+  var txid = "TXN" + Math.floor(100000000 + Math.random()*900000000);
+  var when = new Date().toLocaleString();
+  var tx = {name:name, acc:acc, bank:bank, amt:amt, id:txid, time:when, from:sender};
+
+  balance -= amt;
+  txs.unshift(tx);
+  save();
+  renderBalance();
+  renderTx();
+  currentTx = tx;
+
+  $('sentAmount').textContent = fmt(amt);
+  $('sentName').textContent = name;
+  $('sentAvatar').textContent = initials(name);
+  $('sentBank').textContent = bank;
+  $('sentAcc').textContent = maskAcc(acc);
+  $('sentTx').textContent = txid;
+  $('sentTime').textContent = when;
+
+  var number = acc.replace(/[^\d+]/g,'');
+  var msg = "You have received " + fmt(amt) + " from " + sender + " in your " + bank + " account. Transaction ID: " + txid + ".";
+  $('smsBtn').href = "sms:" + number + "?body=" + encodeURIComponent(msg);
+
+  $('formWrap').style.display = 'none';
+  $('success').style.display = 'block';
+  spawnSparkles();
+  $('name').value = ''; $('acc').value = ''; $('amt').value = '';
+  $('bank').value = ''; $('bank').onchange();
+}
+$('send').onclick = doSend;
+['name','acc','amt'].forEach(function(id){
+  $(id).addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); doSend(); } });
+});
+$('done').onclick = function(){ $('success').style.display = 'none'; $('formWrap').style.display = 'block'; };
+$('viewReceipt').onclick = function(){ openReceipt(currentTx); };
+
+var receiptFrom = 'mainPage';
+function openReceipt(tx){
+  if(!tx){ return; }
+  currentTx = tx;
+  receiptFrom = ($('historyPage').style.display === 'block') ? 'historyPage' : 'mainPage';
+  $('rAmount').textContent = fmt(tx.amt);
+  $('rName').textContent = tx.name;
+  $('rBank').textContent = tx.bank || '-';
+  $('rAcc').textContent = maskAcc(tx.acc);
+  $('rFrom').textContent = tx.from || '-';
+  $('rId').textContent = tx.id;
+  $('rTime').textContent = tx.time;
+  setErr('rErr');
+  showPage('receiptPage');
+}
+$('rBack').onclick = function(){ showPage(receiptFrom); };
+
+function makeCanvas(){
+  if(typeof html2canvas === 'undefined'){
+    setErr('rErr','Library load nahi hui. Internet check karo.');
+    return Promise.reject();
+  }
+  return html2canvas($('receiptCard'), {scale:2, backgroundColor:'#ffffff'});
+}
+function fileName(ext){ return 'receipt-' + (currentTx ? currentTx.id : 'payment') + '.' + ext; }
+$('dlImg').onclick = function(){
+  setErr('rErr');
+  makeCanvas().then(function(c){
+    var a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = fileName('png');
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }).catch(function(){});
+};
+$('dlPdf').onclick = function(){
+  setErr('rErr');
+  makeCanvas().then(function(c){
+    if(!window.jspdf){ setErr('rErr','PDF library load nahi hui. Internet check karo.'); return; }
+    var pdf = new window.jspdf.jsPDF({unit:'pt', format:'a4'});
+    var w = 400, h = c.height * (w / c.width);
+    pdf.addImage(c.toDataURL('image/png'), 'PNG', (595 - w) / 2, 40, w, h);
+    pdf.save(fileName('pdf'));
+  }).catch(function(){});
+};
+$('shareRcpt').onclick = function(){
+  setErr('rErr');
+  makeCanvas().then(function(c){
+    c.toBlob(function(blob){
+      var file = new File([blob], fileName('png'), {type:'image/png'});
+      var text = 'Payment of ' + fmt(currentTx.amt) + ' sent to ' + currentTx.name + '. ID: ' + currentTx.id;
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        navigator.share({files:[file], title:'Payment receipt', text:text}).catch(function(){});
+      } else if(navigator.share){
+        navigator.share({title:'Payment receipt', text:text}).catch(function(){});
+      } else {
+        setErr('rErr','Is browser mein share nahi hota. Download as image dabao.');
+      }
+    }, 'image/png');
+  }).catch(function(){});
+};
+
+$('openQR').onclick = function(){
+  $('myName').value = me.name || "";
+  $('myNum').value = me.num || "";
+  if(me.bank){ $('myBank').value = me.bank; }
+  showPage('qrPage');
+  selectTab('my');
+  if(me.name && me.num){ drawQR(); }
+};
+$('qrBack').onclick = function(){ stopScan(); showPage('mainPage'); };
+function selectTab(which){
+  var my = which === 'my';
+  $('tabMy').className = 'tab' + (my ? ' on' : '');
+  $('tabScan').className = 'tab' + (my ? '' : ' on');
+  $('paneMy').style.display = my ? 'block' : 'none';
+  $('paneScan').style.display = my ? 'none' : 'block';
+  if(my){ stopScan(); }
+}
+$('tabMy').onclick = function(){ selectTab('my'); };
+$('tabScan').onclick = function(){ selectTab('scan'); };
+
+function drawQR(){
+  var holder = $('qrcode'); holder.innerHTML = "";
+  $('qrBox').style.display = 'inline-block';
+  if(typeof QRCode === "undefined"){
+    holder.innerHTML = '<div style="color:#900;font-size:13px;">QR library load nahi hui. Internet check karo.</div>';
+    return;
+  }
+  var payload = JSON.stringify({app:"mybank", name:me.name, num:me.num, bank:me.bank});
+  new QRCode(holder, {text:payload, width:200, height:200, correctLevel:QRCode.CorrectLevel.M});
+  $('qrCaption').textContent = me.name + " - " + (me.bank || "") + " - " + me.num;
+}
+$('makeQR').onclick = function(){
+  var n = $('myName').value.trim();
+  var d = $('myNum').value.trim();
+  var b = $('myBank').value;
+  if(!n || d.replace(/[^A-Za-z0-9]/g,'').length < 7){ $('qrCaption').textContent = "Naam aur sahi number daalo"; return; }
+  me = {name:n, num:d, bank:b};
+  save();
+  drawQR();
+};
+
+function stopScan(){
+  if(scanner){
+    var s = scanner; scanner = null;
+    s.stop().then(function(){ s.clear(); }).catch(function(){});
+  }
+  if($('startScan')){ $('startScan').textContent = 'Start camera'; }
+}
+function onScanOK(text){
+  var data = null;
+  try { data = JSON.parse(text); } catch(e){}
+  if(data && data.app === "mybank" && data.name && data.num){
+    $('name').value = data.name;
+    $('acc').value = data.num;
+    if(data.bank && bankInfo(data.bank)){ $('bank').value = data.bank; $('bank').onchange(); }
+  } else {
+    $('scanErr').textContent = "Yeh QR is app ka nahi hai.";
+    return;
+  }
+  stopScan();
+  showPage('mainPage');
+}
+$('startScan').onclick = function(){
+  var err = $('scanErr'); err.textContent = "";
+  if(scanner){ stopScan(); return; }
+  if(typeof Html5Qrcode === "undefined"){ err.textContent = "Scanner library load nahi hui. Internet check karo."; return; }
+  scanner = new Html5Qrcode("reader");
+  $('startScan').textContent = 'Stop camera';
+  scanner.start({facingMode:"environment"}, {fps:10, qrbox:220}, onScanOK, function(){})
+    .catch(function(){
+      err.textContent = "Camera nahi khula. Ijazat do aur dobara try karo.";
+      scanner = null; $('startScan').textContent = 'Start camera';
+    });
+};
+
+refreshBioButton();
+if(getSession() && getUsers()[getSession()]){ enterApp(); } else { showPage('authPage'); }
+</script>
+</body>
+</html>
